@@ -6,7 +6,7 @@
 
 | 文件 | 说明 |
 | --- | --- |
-| `OCS 网课助手-5.9.0-DS.user.js` | 脚本本体 |
+| `OCS 网课助手-DS.user.js` | 脚本本体 |
 | `deepseek-answerer-config.json` | 题库配置，把 key 换成自己的即可 |
 
 ## 与官方版的差异
@@ -18,7 +18,7 @@
 ## 安装
 
 1. 浏览器装好 Tampermonkey
-2. 把 `OCS 网课助手-5.9.0-DS.user.js` 拖进 Tampermonkey 管理面板安装
+2. 把 `OCS 网课助手-DS.user.js` 拖进 Tampermonkey 管理面板安装
 3. 装之前先禁用或删除旧的 OCS 版本
 
 ## 配置
