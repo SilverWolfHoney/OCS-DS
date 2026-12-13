@@ -1,123 +1,51 @@
-# OCS 网课助手 5.2.1 接入 DeepSeek 答题
+# OCS 网课助手 5.9.0（DeepSeek 答题版）
 
-用官方 DeepSeek API（按量付费）替代题库网站来答题。**脚本主体逻辑没动**。
+基于官方 OCS 5.9.0 的本地改造版：题目交给 DeepSeek API 作答，其余逻辑保持官方原样。
 
-> | 模型 | 说明 |
-> | --- | --- |
-> | `deepseek-flash` | 当前主模型（DeepSeek-V4.1-Flash），**支持识图** |
-> | `deepseek-v4-pro` | 更强的推理模型，**不支持识图** |
->
-> 本项目配置使用 `deepseek-flash`。
-
-## 交付文件
+## 文件
 
 | 文件 | 说明 |
 | --- | --- |
-| `OCS 网课助手-5.2.1-DS.user.js` | 改造后的脚本 |
-| `deepseek-answerer-config.json` | DeepSeek 题库配置，把里面的 key 换成你自己的即可 |
+| `OCS 网课助手-5.9.0-DS.user.js` | 脚本本体 |
+| `deepseek-answerer-config.json` | 题库配置，把 key 换成自己的即可 |
 
-## 与原版的差异（4 处）
+## 与官方版的差异
 
-1. `@connect` 白名单新增一行：`// @connect api.deepseek.com`
-2. 删除 `// @updateURL` 行（切断管理器自动更新提示）
-3. 删除 `// @downloadURL` 行（切断管理器自动更新提示）
-4. 内置更新通知 `autoNotify` 默认值 `true` → `false`（不再自动请求 `cdn.ocsjs.com` 检查版本、不再弹更新提示）
+1. `@connect` 增加 `// @connect api.deepseek.com`
+2. `autoNotify` 默认值改为 `false`（不自动检查更新、不弹更新提示）
+3. 超星 PDF 文档任务点：识别 `ananas/modules/pdf` 的文档 iframe，遇到“文档转码失败”时改用旧版预览页完成，取不到信息则跳过，不让流程卡死
 
-**自动更新已完全切断**：Tampermonkey 不会再提示更新，OCS 自带的更新通知也不会自动弹。
-唯一还会请求 `cdn.ocsjs.com` 的地方，是你**主动**打开「📥 更新模块」页面时查一次版本（不弹窗）。
+## 安装
 
-## 使用步骤
+1. 浏览器装好 Tampermonkey
+2. 把 `OCS 网课助手-5.9.0-DS.user.js` 拖进 Tampermonkey 管理面板安装
+3. 装之前先禁用或删除旧的 OCS 版本
 
-### 1. 拿 DeepSeek API key
+## 配置
 
-1. 打开 <https://platform.deepseek.com>，注册/登录
-2. 左侧「API keys」→「创建 API key」，复制 `sk-` 开头的字符串
-3. 需要少量余额（「充值」）。按正常答题量，几块钱能用很久
+1. 打开 `deepseek-answerer-config.json`，把 `sk-REPLACE_WITH_YOUR_KEY` 换成自己的 DeepSeek key（`Bearer ` 前缀保留）
+2. 进任意网课页面，等 OCS 悬浮窗出现 →「通用」→「全局设置」→「题库配置」→ 粘贴 json 全文 →「应用」
+3. 需要答图片题：全局设置 →「高级设置」→ 打开「图片题优化」
 
-### 2. 安装脚本
-
-1. 浏览器先装好 **Tampermonkey（油猴）**
-2. 把 `OCS 网课助手-5.2.1-DS.user.js` 拖进Tampermonkey（油猴）的管理面板，会弹出安装页，点「安装」
-3. 如果之前装过官方版 OCS 5.2.1，**先禁用或删除旧版**，避免两个脚本同时运行
-
-### 3. 填 key
-
-用记事本打开 `deepseek-answerer-config.json`，找到：
-
-```json
-"Authorization": "Bearer sk-REPLACE_WITH_YOUR_KEY"
-```
-
-把 `sk-REPLACE_WITH_YOUR_KEY` 换成你的 key（`Bearer` 前缀保留）。保存。
-
-### 4. 导入题库配置
-
-1. 打开任意网课页面，等 OCS 悬浮窗出现
-2. 悬浮窗 →「通用」→「⚙️ 全局设置」→「题库配置」
-3. 把 json 文件的**全部内容**粘贴进输入框 →「应用」
-4. 看到「解析到的题库」里出现 DeepSeek，确认即可
-
-### 5. 开启图片题优化（想答图片题才需要）
-
-OCS 默认不处理图片题。要答图片题：
-
-1. 悬浮窗 →「通用」→「⚙️ 全局设置」→「高级设置」
-2. 打开「图片题优化」
-3. 开启后 OCS 会把题目里的图片下载并转成 PNG base64，配置里的 `messages` handler 会自动把它们作为 `image_url` 发给 DeepSeek
-
-## 配置里几个关键参数
+## 参数
 
 | 参数 | 值 | 说明 |
 | --- | --- | --- |
-| `model` | `deepseek-flash` | 当前主模型，支持识图 |
-| `thinking` | `{"type":"disabled"}` | 关闭思考模式。**不关的话默认开启且 effort=high，每题会先输出一大段推理** |
-| `temperature` | `0` | 固定输出，减少随机性（仅非思考模式生效） |
-| `messages` | handler | 动态把题型、题干、选项（以及图片）拼成请求 |
-| `handler` | 字符串 | 把模型输出清洗成 `A` / `ABD` / `正确` / `答案===答案` 这类标准格式 |
+| `model` | `deepseek-flash` | 主模型，支持识图 |
+| `thinking` | `{"type":"disabled"}` | 关闭思考模式，否则每题会先输出长推理 |
+| `temperature` | `0` | 固定输出，减少随机性 |
+| `messages` / `handler` | handler | 拼接请求、清洗答案格式 |
 
-**想更准、不介意慢和贵**：把配置里的
+想更准可以改成 `"thinking":{"type":"enabled"}` + `"reasoning_effort":"high"`（此时 `temperature` 失效）。
 
-```json
-"thinking": { "type": "disabled" },
-```
+## 官方更新后怎么合并
 
-改成
+1. 下载官方最新版：<https://cdn.ocsjs.com/ocs.user.js>
+2. 在 `@connect` 列表加一行 `// @connect api.deepseek.com`
+3. 搜 `autoNotify:`，把 `defaultValue: true` 改成 `false`
+4. 重新打文档补丁（`isPdfDoc` 分支 + `JobRunner.pdf`）
 
-```json
-"thinking": { "type": "enabled" },
-"reasoning_effort": "high",
-```
+## 注意
 
-（思考模式下 `temperature` 不生效，会被忽略。）
-
-## 先验证 key 能不能用（可选）
-
-在 PowerShell 里跑一下（把 key 换成你的）：
-
-```powershell
-$key = "sk-你的key"
-$body = '{"model":"deepseek-flash","thinking":{"type":"disabled"},"messages":[{"role":"user","content":"1+1=?只回答数字"}]}'
-Invoke-RestMethod -Uri "https://api.deepseek.com/chat/completions" -Method Post `
-  -Headers @{ Authorization = "Bearer $key"; "Content-Type" = "application/json" } `
-  -Body $body | ConvertTo-Json -Depth 6
-```
-
-返回 `choices[0].message.content` 为 `2` 就说明 key、余额都正常。
-
-## 以后 OCS 出新版，怎么手动合并
-
-因为自动更新已切断，升级要手动做。步骤：
-
-1. 从 OCS 官方（docs.ocsjs.com 或 GreasyFork）下载新版 `.user.js`
-2. 用文本编辑器打开，做 3 处修改：
-   - 在 `@connect` 列表里加一行 `// @connect api.deepseek.com`
-   - 删除 `// @updateURL` 和 `// @downloadURL` 两行
-   - 搜索 `autoNotify:`，把附近的 `defaultValue: true` 改成 `false`
-3. 保存后重新安装（会覆盖旧版），**题库配置不用重配**
-
-## 注意事项与限制
-
-- **图片题优化默认关闭**，不开就只能答文字题（图片 URL 会以文字形式进 prompt，模型看不到图）
-- **费用**：deepseek-flash 定价低；普通文字题每题几百 tokens，图片题每图最多约 1024 tokens，正常使用成本很低
-- **key 安全**：json 里是明文 key，不要发给别人；不要用「公开题库配置」分享站点
-- **回退**：禁用/删除本脚本，装回官方原版即可
+- key 以明文存在 json 里，不要外传
+- 自动更新已切断，Tampermonkey 不会再提示升级
