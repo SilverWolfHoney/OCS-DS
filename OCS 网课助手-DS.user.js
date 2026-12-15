@@ -2508,21 +2508,23 @@ var src={compareTwoStrings,findBestMatch};function compareTwoStrings(first,secon
     }
     const t = Date.now();
     probeUrl.searchParams.set("t", String(t));
-    const doProbe = async (method) => {
-      const res = await request(probeUrl.toString(), {
+    const headers = item.headers && typeof item.headers === "object" ? item.headers : {};
+    const doProbe = async (method, url) => {
+      const res = await request(url, {
         type: "GM_xmlhttpRequest",
         method,
         responseType: "text",
-        anyStatus: true
+        anyStatus: true,
+        headers
       });
       if (method === "head" && (res.status === 405 || res.status === 501)) {
-        return doProbe("get");
+        return doProbe("get", url);
       }
       return res;
     };
     try {
-      const res = await Promise.race([
-        doProbe("head"),
+      let res = await Promise.race([
+        doProbe("head", probeUrl.toString()),
         (async () => {
           await $.sleep(10 * 1e3);
           return void 0;
@@ -2530,6 +2532,22 @@ var src={compareTwoStrings,findBestMatch};function compareTwoStrings(first,secon
       ]);
       if (res === void 0)
         return { status: "timeout" };
+      if (res.status === 401 || res.status === 404 || res.status === 405) {
+        try {
+          const modelsUrl = new URL("/models", probeUrl.origin).toString();
+          const mres = await request(modelsUrl, {
+            type: "GM_xmlhttpRequest",
+            method: "get",
+            responseType: "text",
+            anyStatus: true,
+            headers
+          });
+          if (mres && mres.status >= 200 && mres.status < 400) {
+            res = mres;
+          }
+        } catch (e) {
+        }
+      }
       const latency = Date.now() - t;
       const ok = res.status >= 200 && res.status < 400;
       return ok ? { status: "success", statusCode: res.status, latency } : { status: "error", statusCode: res.status, latency, error: new Error("HTTP " + res.status) };
